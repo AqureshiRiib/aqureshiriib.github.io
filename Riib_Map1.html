@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>RIIB Grant Projects Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<style>
+html, body { margin:0; padding:0; height:100%; font-family: "Open Sans", sans-serif; }
+
+.top-banner {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #003366, #6BBF59);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 20px;
+  text-align: center;
+  padding: 15px 0;
+  z-index: 1000;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+#map { height: 100vh; width: 100%; margin-top: 65px; }
+
+.logo {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1000;
+  cursor: pointer;
+}
+
+/* Bottom info boxes */
+.info-container {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 15px;
+  z-index: 1000;
+}
+.info-box {
+  background-color: rgba(0,51,102,0.9);
+  padding: 15px 20px;
+  border-radius: 10px;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.4;
+}
+.info-box span {
+  font-weight: 800;
+  color: #6BBF59;
+  font-size: 18px;
+  display: block;
+}
+
+/* Sidebar container */
+.sidebar {
+  position: absolute;
+  top: 70px;
+  right: 0px;
+  width: 320px;
+  height: 85%;
+  background: linear-gradient(to bottom, #ffffff 0%, #f0f5f2 100%);
+  border-left: 2px solid #6BBF59;
+  border-radius: 10px 0 0 10px;
+  overflow-y: auto;
+  z-index: 1000;
+  padding: 15px;
+  font-family: "Segoe UI", "Roboto", sans-serif;
+  font-size: 14px;
+  box-shadow: -3px 3px 12px rgba(0,0,0,0.2);
+  transition: transform 0.4s ease-in-out;
+}
+.sidebar.collapsed { transform: translateX(340px); }
+
+/* Toggle button */
+.sidebar-toggle {
+  position: absolute;
+  top: 80px;
+  right: 10px;
+  z-index: 1100;
+  background-color: #003366;
+  color: #fff;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 2px 2px 6px rgba(0,0,0,0.2);
+}
+
+/* Project items inside sidebar */
+.project-item {
+  padding: 12px 15px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(107,191,89,0.5);
+  background-color: #f9f9f9;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+  box-shadow: 1px 1px 4px rgba(0,0,0,0.1);
+}
+.project-item:hover {
+  background-color: #e6f5ea;
+  transform: scale(1.02);
+  box-shadow: 2px 2px 8px rgba(0,0,0,0.15);
+}
+.project-item b { color: #003366; font-size: 15px; }
+.project-subtext { color:#555555; font-size: 13px; line-height: 1.4; margin-top: 2px; }
+
+/* --- Professional Popup Redesign --- */
+.custom-popup {
+  background: linear-gradient(180deg, #003366, #006699);
+  color: #ffffff;
+  border-radius: 15px;
+  border: 2px solid #6BBF59;
+  max-width: 480px;
+  width: 100%;
+  font-family: "Open Sans", sans-serif;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+}
+
+.popup-image {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+.popup-content {
+  padding: 12px 16px;
+}
+
+.popup-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #6BBF59;
+  margin-bottom: 10px;
+}
+
+.popup-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.popup-label {
+  font-weight: 600;
+}
+
+.popup-value {
+  text-align: right;
+  word-break: break-word;
+}
+
+.popup-expand-bar {
+  background: #003366; 
+  color: #ffffff;       
+  font-weight: 700;
+  text-align: center;
+  padding: 10px 0;
+  cursor: pointer;
+  border-top: 2px solid rgba(0,0,0,0.1);
+  border-radius: 0 0 12px 12px; 
+  transition: background 0.2s, transform 0.1s;
+}
+.popup-expand-bar:hover {
+  background: #58a04a;
+  transform: scale(1.02);
+}
+
+
+#lightbox {
+  display: none;
+  position: fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background: rgba(0,0,0,0.7);
+  z-index: 2000;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+#lightbox img {
+  max-width: 90%;
+  max-height: 80%;
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+#lightbox-caption {
+  color: #fff;
+  margin-top: 10px;
+  font-size: 18px;
+  text-align: center;
+}
+
+#expandModalOverlay {
+  display: none;
+  position: fixed;
+  z-index: 3000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(30,42,56,0.75); 
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+#expandModal {
+  background: #1e2a38; 
+  color: #ffffff;
+  width: 85%;
+  max-width: 1000px;
+  max-height: 85%;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+#expandModalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+#expandModalHeader h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #6BBF59;
+}
+#expandModalClose {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 22px;
+  cursor: pointer;
+}
+#expandModalBody {
+  display: flex;
+  gap: 18px;
+  padding: 16px;
+  overflow: auto;
+  flex: 1;
+}
+#expandImage {
+  width: 44%;
+  min-width: 260px;
+  max-width: 420px;
+  height: auto;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+}
+#expandText {
+  color: #EAF6F0;
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+}
+.expand-meta {
+  margin-bottom: 10px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.meta-item {
+  background: rgba(255,255,255,0.06);
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: #dff4e6;
+}
+#expandDescription {
+  margin-top: 8px;
+  background: rgba(255,255,255,0.03);
+  padding: 12px;
+  border-radius: 8px;
+  overflow-y: auto;
+}
+</style>
+</head>
+<body>
+
+<div class="top-banner">
+  Emerging Contaminants (in Small or Disadvantaged Communities) Grant Awards
+</div>
+
+<div id="map"></div>
+
+<img class="logo" src="https://www.riib.org/wp-content/uploads/2022/04/logo-color-1.png" 
+     width="337.5" height="75" onclick="window.open('https://www.riib.org','_blank')" alt="RIIB Logo">
+
+<div class="info-container">
+  <div class="info-box"><span>$15,572,561</span> in EC-SDC Grants To Date</div>
+  <div class="info-box"><span>>16,000</span> People with Improved Water</div>
+  <div class="info-box"><span>>3,000</span> Students with Access to Cleaner Water</div>
+</div>
+
+<div class="sidebar-toggle" id="toggleBtn">☰ Projects</div>
+
+<!-- Sidebar now contains a search input at top (only surgical change) -->
+<div class="sidebar" id="sidebar">
+  <div id="search-container" style="padding-bottom:10px;">
+    <input
+      type="text"
+      id="projectSearch"
+      placeholder="Search projects or recipients..."
+      style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #ccc;"
+    />
+  </div>
+</div>
+
+<div id="lightbox" onclick="this.style.display='none'">
+  <img id="lightbox-img" src="">
+  <div id="lightbox-caption"></div>
+</div>
+
+<div id="expandModalOverlay" onclick="closeExpandModal()">
+  <div id="expandModal" onclick="event.stopPropagation()">
+    <div id="expandModalHeader">
+      <h2 id="expandTitle">Project Title</h2>
+      <button id="expandModalClose" onclick="closeExpandModal()">×</button>
+    </div>
+    <div id="expandModalBody">
+      <img id="expandImage" src="" alt="Project image">
+      <div id="expandText">
+        <div class="expand-meta">
+          <div class="meta-item" id="metaRecipient"></div>
+          <div class="meta-item" id="metaAmount"></div>
+          <div class="meta-item" id="metaAwardDate"></div>
+          <div class="meta-item" id="metaPeople"></div>
+        </div>
+        <div id="expandDescription"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+var map = L.map('map', { zoomControl: true }).setView([41.63, -71.5], 10.1);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+function showLightbox(imgSrc, caption){
+  document.getElementById('lightbox-img').src = imgSrc;
+  document.getElementById('lightbox-caption').textContent = caption;
+  document.getElementById('lightbox').style.display = 'flex';
+}
+
+var projects = [
+  { name:"PFAS Treatment at North Scituate Elementary School", location:"46 Institute Ln, Scituate, RI 02857", recipient:"Scituate Public Schools", amount:"$425,000", awardDate:"07/2024", awardType:"Planning and Construction", people:500, lat:41.831, lng:-71.595, img:"https://core-docs.s3.amazonaws.com/scituate_public_school_ar/live_feed_image/image/19721385/large_thumb-c43a4d58fd924946bc46d24e608bdafc.jpg",
+    description: `The current water treatment system at North Scituate Elementary includes physical processes designed to remove particulate solids, equalize, deliver, and regulate water pressure. However, the system lacks the necessary technologies to lower the PFAS levels in the drinking water. Due to the PFAS levels detected in a 2020 RIDOH study, North Scituate Elementary School was placed under a boil water advisory. Students and faculty cannot consume the available water and rely on bottled water. This award would enable the school to design and implement technologies, namely granular activated carbon (GAC) water treatment, to achieve safe PFAS levels as required by Rhode Island legislation.` },
+  { name:"New Well, Pump House, and PFAS Treatment at Captain Isaac Paine Elementary School", location:"160 Foster Center Rd, Foster, RI 02825", recipient:"Foster School Department", amount:"$674,928", awardDate:"07/2024", awardType:"Planning and Construction", people:450, lat:41.805, lng:-71.726, img:"http://imagescdn.homes.com/i2/TbZhkbCv5aZd6V6567mPQNREg58EhjuzZeJaogqYdTc/117/capt-isaac-paine-el-school-foster-ri-3-schoolphoto.jpg?p=1",
+    description: `The Foster School Department is proposing a PFAS remediation project at Captain Isaac Paine Elementary School, which includes a new well, pump house, and associated PFAS treatment technology. The current water system has tested at substantially unsafe PFAS levels in two monitoring studies. A 2013 facility improvement plan recommended developing a new on-site water supply well to replace one of the existing wells. This award would fund the replacement of the well with high PFAS levels, the study of the new well for PFAS contamination, the procurement of ancillary PFAS treatment technologies, and the creation of a new on-site pump house.` },
+  { name:"PFAS Remediation Work at Charlestown Elementary", location:"363 Carolina Back Rd, Charlestown, RI 02813", recipient:"Chariho Regional School District", amount:"$615,000", awardDate:"07/2024", awardType:"Planning and Construction", people:300, lat:41.434, lng:-71.608, img:"https://charlestowncitizens.org/wp-content/uploads/Charlestown-School-740x370.jpg",
+    description: `The Chariho Regional School District has applied to the Bank for EC-SDC grant funding to design, procure, and install PFAS treatment technologies to lower PFAS levels below the EPA's Major Contaminant Level and Rhode Island PFAS Act levels at Charlestown Elementary School. Currently, the water system exhibits high PFAS levels in both existing wells and ground source water. This funding would enable the school district to implement the necessary PFAS treatment technologies to achieve safe drinking water compliance, specifically granular activated carbon (GAC) water treatment technology.` },
+  { name:"PFAS Treatment at Wood River Health Center Facility", location:"823 Main St, Hope Valley, RI 02832", recipient:"Wood River Health Center", amount:"$650,000", awardDate:"09/2024", awardType:"Planning and Construction", people:500, lat:41.504, lng:-71.686, img:"https://d2l7zjeil9hy8d.cloudfront.net/images/_largeBodyImage/Hope-Valley-Front-Jul-2024_IMG_6070.jpg",
+    description: `The Bank received a grant application for a PFAS treatment project from Wood River Health Services, a nonprofit that has been providing healthcare to Washington County, Rhode Island, and southeastern Connecticut since 1976. This proposed funding is crucial for addressing PFAS contamination in Wood River Health Services’ public water system, which has exceeded state maximum contaminant levels. The organization offers medical, dental, and behavioral health services, serving approximately 10,000 unique patients annually. Located in rural Hope Valley, it caters to a diverse population, including residents of small mill villages, agricultural communities, and members of the Narragansett Indian tribes. Wood River Health Services is currently under public advisory and is collaborating with RIDOH to implement effective treatment solutions. The proposed award includes funding for the planning, design, and engineering of PFAS treatment systems, as well as the implementation of those designs.` },
+  { name:"Investigation of PFAS Prevalence, Sources, and Pathways", location:"URI Mallon Outreach Center, 3 E Alumni Ave, Kingston, RI 02881", recipient:"University of Rhode Island Cooperative Extension", amount:"$1,430,898", awardDate:"09/2024", awardType:"Planning and Construction", lat:41.496, lng:-71.531, img:"https://bostonglobe-prod.cdn.arcpublishing.com/resizer/v2/TWRYEZPAFUSXJW5M4J55L6IFDQ.JPG?auth=37c12d7614327155bb7e00881539c4052fb5ad1dbb666905c6b9c20eac26a45b&width=1440",
+    description: `Beginning in 2023, URI’s Water Quality Program was contracted by the RI Department of Health’s Center for Drinking Water Quality to investigate PFAS. Using Emerging Contaminants grant funds, URI began examining the prevalence, sources, and pathways of PFAS in groundwater and surface waters within two small or disadvantaged communities at the sub-watershed level. This investigation includes a comprehensive, targeted approach to PFAS detection at multiple points relevant to small or disadvantaged communities, including private wells, small public water systems, surface water, and onsite wastewater treatment systems. The program is conducted in collaboration with the URI Environmental Data Center, utilizing advanced geospatial tools to enhance data management and sharing. The proposed funding will support subsequent phases of the Water Quality Program’s investigation, continuing through 2027.` },
+  { name:"Private Wells PFAS Source Investigation and Treatment Program (Statewide)", location:"235 Promenade St, Providence, RI 02908", recipient:"Rhode Island Department of Environmental Management", amount:"$9,267,860", awardDate:"10/2024", awardType:"Planning and Construction", lat:41.827, lng:-71.414, img:"https://wpcdn.us-east-1.vip.tn-cloud.net/www.abc6.com/content/uploads/2020/11/dem-1.png",
+    description: `This award will support the state's efforts to evaluate PFAS in private drinking water sources and the implementation of private PFAS treatment systems. These funds will be sourced from the $18 million in WIIN Emerging Contaminant grants allocated to the Bank. RIDEM's Statewide PFAS Source Investigation Report identified potential PFAS source areas across the state. The proposed funding will support data collection and analysis, identification of additional PFAS sources, geospatial mapping, and implementation of Point-of-Entry Treatment (POET) systems for affected residences through Fiscal Year 2029.` },
+  { name:"Engineering and Design of a Manganese Treatment System at Camp Grosvenor", location:"11 Miner Rd, Saunderstown, RI 02874", recipient:"Boys and Girls Club of Newport County", amount:"$40,000", awardDate:"12/2024", awardType:"Planning", people:300, lat:41.528, lng:-71.315, img:"https://bgcnewport.org/wp-content/uploads/2025/09/Hiking.jpeg",
+    description: `The Boys and Girls Club of Newport County Camp facility in Saunderstown, RI, provides drinking water to over 300 individuals, including campers aged 5 to 18 attending Camp Grosvenor. The current water system faces elevated iron and manganese levels, occasional discoloration, and hydrogen sulfide odors. This award would enable the design of critical improvements, including advanced filtration, infrastructure upgrades, and proper wastewater disposal, ensuring safe, reliable drinking water in compliance with RIDOH and EPA regulations.` },
+  { name:"Engineering and Design of PFAS Treatment System at Scituate Apartment Complex", location:"29 Institute Ln, Scituate, RI 02857", recipient:"JEMP 1 LLC (Scituate Apartment Complex)", amount:"$48,000", awardDate:"12/2024", awardType:"Planning", people:28, lat:41.833, lng:-71.596, img:"https://images1.apartments.com/i2/WtfQPvw__fnDAmU_1kQ6FoZwKTPjv_Z1D1eEg_eusdo/111/29-institute-ln-unit-20-scituate-ri-building-photo.jpg",
+    description: `JEMP 1 LLC owns and provides drinking water to residents of the Scituate Commons Apartment complex. Recent water samples collected in 2023 revealed PFAS concentrations that exceed the Rhode Island PFAS in Drinking Water Act limits. This funding is essential to retain Northeast Water Solutions, Inc. to assess the existing water system, design a PFAS treatment pilot plant, and plan for a full-scale system to remove PFAS from the drinking water.` },
+  { name:"PFAS Treatment System at Wilbur & McMahon Schools", location:"28 Commons St, Little Compton, RI 02837", recipient:"Little Compton School District", amount:"$550,000", awardDate:"12/2024", awardType:"Planning and Construction", people:450, lat:41.509571, lng:-71.174142, img:"https://imagescdn.homes.com/i2/H-O3g4uReOEcK0EI2giqHOOKGMT5cGFben6BGZZ8l0c/117/wilbur-mcmahon-school-little-compton-ri-2-schoolphoto.jpg?p=1",
+    description: `The Little Compton School District has applied for EC-SDC grant funding to design, procure, and install PFAS treatment technologies to reduce PFAS levels below EPA and Rhode Island PFAS Act standards at the Wilbur & McMahon Schools. Currently, the water system exhibits an average PFAS level of about 5.5 parts per trillion. This project will cover planning and design through construction and implementation of granular activated carbon (GAC) treatment.` },
+  { name:"PFAS Treatment System at West Glocester Elementary School", location:"111 Reynolds Rd, Chepachet, RI 02814", recipient:"Glocester School Department", amount:"$674,000", awardDate:"03/2025", awardType:"Planning and Construction", people:625, lat:41.877, lng:-71.603, img:"https://imagescdn.homes.com/i2/BKPHUGlkOnHwebq8XDZH3wvnubMEEetpi_jto-6mQpU/117/west-glocester-elementary-school-chepachet-ri-2-schoolphoto.jpg?p=1",
+    description: `West Glocester Elementary School provides drinking water to students and faculty through on-site wells. Recent testing detected elevated PFAS levels within groundwater sources. This award would enable planning and execution of critical improvements to the school water system, including advanced filtration and infrastructure upgrades, to safeguard water quality and provide a safe, reliable supply for the school community.` },
+  { name:"Engineering and Design of System Consolidation to Remediate Contaminants at Hebert Health Health Center (Lake Forest Health & Rehabilitation Center)", location:"180 Log Rd, Smithfield, RI 02917", recipient:"Smithfield Water Supply Board", amount:"$143,400", awardDate:"03/2025", awardType:"Planning", people:200, lat:41.934, lng:-71.529, img:"https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSsNzHiGRo0fKzp9SbmWigoF_bfnpqS8fTSEiGujBRXPaMq1DOiQ74mqZePmA00Osthv2M&usqp=CAU",
+    description: `Hebert Health Center is a small public water system regulated by RIDOH which has faced exceedances for combined radium, lead, and manganese levels in drinking water. The Smithfield Water Supply Board is applying for a grant to design the extension of their distribution system to consolidate with the Hebert Health Center public water system. RIDOH has endorsed this extension, as it will provide a more reliable drinking water source to an at-risk population and help resolve ongoing contaminant concerns at the health center.` },
+  { name:"Engineering and Design of a PFAS Treatment System at Smithfield Jr./Sr. High School Campus", location:"412 Greenville Rd, North Smithfield, RI 02896", recipient:"North Smithfield School Department", amount:"$53,475", awardDate:"05/2025", awardType:"Planning", people:1200, lat:41.972, lng:-71.545, img:"https://imagescdn.homes.com/i2/onayDexouJ3Zwm4C3XUi_m3X0qZXUp6w8IeiLwbYq3A/117/smithfield-high-school-smithfield-ri-2-schoolphoto.jpg?p=1",
+    description: `The North Smithfield School Department is seeking funding to support the design and pilot implementation of a PFAS treatment system for the North Smithfield High School and Middle School campuses, which together serve approximately 1,200 students and staff. The project includes evaluation of the existing water system, design and permitting of a PFAS pilot treatment plant, and preparation of full-scale treatment system plans.` },
+  { name:"Engineering and Design of a Municipal Water System to Remediate Widespread PFAS", location:"105 Harrisville Main St, Burrillville, RI 02830", recipient:"Town of Burrillville", amount:"$1,000,000", awardDate:"05/2025", awardType:"Planning", people:5800, lat:41.887, lng:-71.578, img:"https://imagescdn.homes.com/i2/t2FnGu0w5xfYWt2jvLiyUeNjVMsuY66S_VeUV4nP-L0/117/burrillville-burrillville-ri.jpg?p=1",
+    description: `The Town of Burrillville is seeking funding to support the planning and design of a new municipal water storage and distribution system to serve the Nasonville Village area. This effort addresses widespread PFAS contamination affecting multiple small public water systems and private residential wells. The proposed system will consolidate several existing water systems and extend service to areas currently at risk. Initially, this project is anticipated to serve 5,800 residents and upon full consolidation could serve up to 11,600 residents.` }
+];
+
+var sidebar = document.getElementById('sidebar');
+
+// markers array for search filtering (added)
+var markers = [];
+
+projects.forEach(function(p, idx){
+  var marker = L.circleMarker([p.lat, p.lng], {
+    radius: 12,
+    color: '#003366',
+    fillColor: '#336699',
+    fillOpacity: 1,
+    weight: 2
+  }).addTo(map);
+
+  var popupContent = `
+  <div class="custom-popup" style="max-width: 380px;">
+    <img src="${p.img}" class="popup-image" style="height:180px;" onclick="showLightbox('${p.img}','${p.name}')">
+    <div class="popup-content" style="padding:12px;">
+      <div class="popup-title" style="font-size:17px; margin-bottom:10px;">${p.name}</div>
+      <div class="popup-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:14px;">
+        <div class="popup-label">Recipient:</div><div class="popup-value">${p.recipient || 'N/A'}</div>
+      </div>
+      <div class="popup-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:14px;">
+        <div class="popup-label">Location:</div><div class="popup-value">${p.location || 'N/A'}</div>
+      </div>
+      <div class="popup-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:14px;">
+        <div class="popup-label">Amount:</div><div class="popup-value">${p.amount || 'N/A'}</div>
+      </div>
+      <div class="popup-row" style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:14px;">
+        <div class="popup-label">Award Date:</div><div class="popup-value">${p.awardDate || 'N/A'}</div>
+      </div>
+      <div class="popup-row" style="display:flex; justify-content:space-between; font-size:14px;">
+        <div class="popup-label">People:</div><div class="popup-value">${p.people || 'N/A'}</div>
+      </div>
+    </div>
+    <div class="popup-expand-bar" onclick="openExpandModal(${idx})">
+      Expand Project Details
+    </div>
+  </div>
+`;
+
+marker.bindPopup(popupContent, { maxWidth: 380 });
+
+  marker.on('mouseover', function(){ this.setStyle({color:'#6BBF59', fillColor:'#6BBF59'}); });
+  marker.on('mouseout', function(){ this.setStyle({color:'#003366', fillColor:'#336699'}); });
+
+  // push to markers array (only surgical addition)
+  markers.push({ marker: marker, projectName: p.name || '', entityName: (p.recipient || '') });
+
+  // Sidebar entry now includes identifiable spans for search (only surgical changes)
+  var div = document.createElement('div');
+  div.className = 'project-item';
+  div.innerHTML = `<b class="project-name">${p.name}</b>
+                   <div class="project-subtext project-location">${p.location}</div>
+                   <div class="project-subtext entity-name">${p.recipient}</div>`;
+  div.onclick = function(){ marker.openPopup(); map.setView([p.lat, p.lng], 13); };
+  document.getElementById('sidebar').appendChild(div);
+});
+
+// Sidebar toggle
+document.getElementById('toggleBtn').onclick = function(){
+  document.getElementById('sidebar').classList.toggle('collapsed');
+}
+
+/* Expand modal functions */
+function openExpandModal(index){
+  var p = projects[index];
+  document.getElementById('expandTitle').textContent = p.name || '';
+  document.getElementById('expandImage').src = p.img || '';
+  document.getElementById('metaRecipient').textContent = (p.recipient) ? p.recipient : 'Recipient: N/A';
+  document.getElementById('metaAmount').textContent = (p.amount) ? p.amount : 'Amount: N/A';
+  document.getElementById('metaAwardDate').textContent = (p.awardDate) ? p.awardDate : 'Award Date: N/A';
+  document.getElementById('metaPeople').textContent = (p.people) ? (p.people + ' est. served') : 'Est. People: N/A';
+  document.getElementById('expandDescription').innerText = p.description || 'No description provided.';
+  document.getElementById('expandModalOverlay').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeExpandModal(){
+  document.getElementById('expandModalOverlay').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+/* ===== Search functionality (filters sidebar + markers) ===== */
+document.getElementById('projectSearch').addEventListener('input', function () {
+  var searchTerm = this.value.trim().toLowerCase();
+
+  // filter sidebar items
+  var projectItems = document.querySelectorAll('.project-item');
+  projectItems.forEach(function(item, i){
+    // read project name and entity name from created elements
+    var projNameEl = item.querySelector('.project-name');
+    var entityEl = item.querySelector('.entity-name');
+    var projectName = projNameEl ? projNameEl.textContent.toLowerCase() : '';
+    var entityName = entityEl ? entityEl.textContent.toLowerCase() : '';
+    var match = (projectName.indexOf(searchTerm) !== -1) || (entityName.indexOf(searchTerm) !== -1);
+    item.style.display = match || searchTerm === '' ? '' : 'none';
+  });
+
+  // filter map markers
+  markers.forEach(function(obj){
+    var name = (obj.projectName || '').toLowerCase();
+    var entity = (obj.entityName || '').toLowerCase();
+    var match = (name.indexOf(searchTerm) !== -1) || (entity.indexOf(searchTerm) !== -1) || searchTerm === '';
+    if (match) {
+      // ensure marker is on map
+      if (!map.hasLayer(obj.marker)) {
+        obj.marker.addTo(map);
+      }
+    } else {
+      // remove marker if present
+      if (map.hasLayer(obj.marker)) {
+        map.removeLayer(obj.marker);
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>
